@@ -21,9 +21,13 @@ This whitepaper presents the **HumiTime Protocol**: an architectural approach to
 
 ---
 
+**Interactive Version:** This whitepaper is available in full rendered form at [humitime.com/#whitepaper](https://humitime.com/#whitepaper), including live diagrams, stress-test metrics, and the Drift Crisis analysis.
+
+---
+
 **About the Author**  
 **Chao**, Chief Architect of HumiTime Protocol  
-[LinkedIn](https://www.linkedin.com/in/cheng-chao/) · [chao@humitime.com](mailto:chao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)
+[humitime.com](https://humitime.com) · [LinkedIn](https://www.linkedin.com/in/cheng-chao/) · [chao@humitime.com](mailto:chao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)
 
 *Chao is a systems architect focused on solving deterministic scheduling failures in high-concurrency environments. As the creator of the HumiTime Protocol, he led the engineering effort to eliminate temporal drift through 121,000+ pathological stress tests. His work bridges the gap between atomic time calculation and global commerce infrastructure.*
 

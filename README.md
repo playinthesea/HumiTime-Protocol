@@ -3,7 +3,16 @@
 **139,187 Runs · 0 Failures · 100.0000% Temporal Integrity**
 
 > *While most systems treat time as a string to be parsed, HumiTime treats time as a coordinate system to be enclosed. Through 300s grid quantization and a five-tier scanline arbitration hierarchy, we guarantee zero temporal drift — even across the world’s most pathological DST boundaries.*
+**→ Interactive Documentation:** [humitime.com](https://humitime.com)
 
+| Page | Description |
+|------|-------------|
+| [Platform Overview](https://humitime.com/#landing) | What HumiTime solves and why |
+| [Engine](https://humitime.com/#engine) | 300s grid + L0–L4 arbitration architecture |
+| [Metrics](https://humitime.com/#metrics) | 139,187 stress test results |
+| [Whitepaper](https://humitime.com/#whitepaper) | Full technical specification (rendered) |
+| [Drift Crisis](https://humitime.com/#drift) | The commercial cost of temporal failure |
+| [Architect](https://humitime.com/#author) | Protocol author & contact |
 ---
 
 ## The Problem
