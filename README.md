@@ -168,7 +168,7 @@ It covers:
 Protocol inquiries, integration questions, architectural consultation:
 
 **Cheng Chao** — Chief Architect, HumiTime Protocol  
-[chengchao@humitime.com](mailto:chengchao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)  
+[chao@humitime.com](mailto:chao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)  
 [linkedin.com/in/cheng-chao](https://www.linkedin.com/in/cheng-chao/)
 
 ---
