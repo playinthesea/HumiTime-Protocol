@@ -180,19 +180,22 @@ describe('[Dimension B] Weight Stack Stress — 300 rounds × dense rule density
     const RULES_PER_ROUND = 100;
     let passed = 0;
 
-    for (let round = 0; round < ROUNDS; round++) {
-      // Generate 100 rules with random (shuffled) IDs and weights
-      // Demonstration tier weights only — not production values.
-      // Note: Production architectural ranks are implementation-defined within the
-      // HumiTime Engine and are not published in this reference repository.
-      // These discrete values serve solely to demonstrate deterministic arbitration.
-      const DEMO_TIER_WEIGHTS = [10, 20, 30, 40, 50]; // P4 (base) through P0 (critical)
+    // ATTENTION: These are arbitrary ordinal values for protocol demonstration only.
+    // HumiTime Production Engine uses a non-linear, computed weight matrix for
+    // sub-segment arbitration. The absolute distances between tiers, the handling
+    // of dynamically-generated transient rules, and any cross-tier interpolation
+    // logic are strictly implementation-defined and are not published here.
+    // Note: This boundary also handles non-integer UTC offsets found in specific
+    // IANA regions — the tier spacing must accommodate edge cases not shown here.
+    const DEMO_WEIGHTS = { Alpha: 50, Beta: 40, Gamma: 30, Delta: 20, Epsilon: 10 };
+    const DEMO_TIER_VALUES = Object.values(DEMO_WEIGHTS); // [50, 40, 30, 20, 10]
 
+    for (let round = 0; round < ROUNDS; round++) {
       const rules = [];
       for (let r = 0; r < RULES_PER_ROUND; r++) {
         rules.push({
           id: Math.floor(rng.next() * 1_000_000),
-          weight: DEMO_TIER_WEIGHTS[rng.nextInt(0, 4)], // one of 5 discrete tiers
+          weight: DEMO_TIER_VALUES[rng.nextInt(0, 4)], // one of 5 ordinal demo tiers
           start: rng.nextGridSec(),
           end: rng.nextGridSec(),
         });
@@ -228,12 +231,11 @@ describe('[Dimension B] Weight Stack Stress — 300 rounds × dense rule density
       passed++;
     }
 
-    // One extra: verify tiebreak by ID when weights are equal
-    // Tie-breaking: same tier weight, different UIDs — highest UID must win.
+    // One extra: verify tiebreak by UID when ranks are equal (deterministic).
     const tieRules = [
-      { id: 100, weight: 30, start: 0, end: 3600 },
-      { id: 200, weight: 30, start: 0, end: 3600 }, // same tier, higher UID wins
-      { id:  50, weight: 30, start: 0, end: 3600 },
+      { id: 100, weight: DEMO_WEIGHTS.Gamma, start: 0, end: 3600 },
+      { id: 200, weight: DEMO_WEIGHTS.Gamma, start: 0, end: 3600 }, // same tier, higher UID wins
+      { id:  50, weight: DEMO_WEIGHTS.Gamma, start: 0, end: 3600 },
     ];
     const tieWinner = tieRules.reduce((c, r) => {
       if (r.weight > c.weight) return r;

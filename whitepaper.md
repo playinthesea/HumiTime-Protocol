@@ -163,50 +163,48 @@ This quantization serves two purposes:
 
 ---
 
-### 2.3 The Scanline Engine and Weight Hierarchy (R0–R3)
+### 2.3 The Scanline Engine and Tier Arbitration System
 
-The core computation is performed by a **scanline engine** that processes all rules and bookings for a single day as a sorted event stream.
+The core computation is performed by a **scanline engine** that processes all temporal rules for a single day as a sorted event stream.
 
-**The Weight Hierarchy** assigns a deterministic architectural rank to every rule type. Specific weight distributions are implementation-defined within the HumiTime Engine to allow for enterprise-specific business logic calibration.
+**Tier Hierarchy — Architectural Concept:**
 
-| Tier | Rule Type | Architectural Rank | Semantics |
-|---|---|---|---|
-| R0⁻ | Systemic Block | P0 (Highest) | Inviolable. Holidays, maintenance windows. Cannot be overridden by any other rule. |
-| R1 | Event Sovereign | P1 | Specific-event lock. Overrides base schedule. |
-| R3 | Confirmed Booking | P2 | Real occupancy. Blocks double-booking. |
-| R0⁺ | Supplemental Open | P3 | Ad-hoc availability. Can be blocked by bookings. |
-| R2 | Base Schedule | P4 (Lowest) | Weekly recurring availability. Foundation layer. |
+HumiTime classifies all temporal rules into **five abstract tiers**, ordered from highest architectural rank to lowest. The engine guarantees determinism by resolving overlaps through a top-down arbitration pass:
+
+- **Level 0 (Static Constraint):** Apex authority. Represents inviolable system-level constraints. No lower-tier rule can override a Level 0 entry once active.
+- **Level 1 (Dynamic Override):** High-priority window-based rules that resolve against the foundational layer.
+- **Level 2 (Occupancy Lock):** Hard-stop blocks derived from confirmed external state. Prevents logical duplication of the same interval.
+- **Level 3 (Supplemental Canvas):** Ad-hoc availability adjustments. Subject to higher-tier subtraction.
+- **Level 4 (Base Grid):** The foundational recurring layer. Provides the default availability canvas for the day.
+
+The specific semantic mapping between tiers and scheduling entities is implementation-defined to support various commercial scheduling models.
 
 **The arbitration rule:**
 
 At any point in the scanline where multiple rules are active, the winner is determined by:
 
-$$\text{winner} = \arg\max_{\text{rule}}\bigl(\text{weight}(\text{rule}),\ \text{id}(\text{rule})\bigr)$$
+$$\text{winner} = \arg\max_{\text{rule}}\bigl(\text{rank}(\text{rule}),\ \text{uid}(\text{rule})\bigr)$$
 
-Weight is the primary sort key. For equal weights, the rule with the higher ID wins (deterministic tie-breaking — no undefined behavior).
+Architectural rank is the primary sort key. For equal ranks, the rule with the higher UID wins (deterministic tie-breaking — no undefined behavior).
 
 ```
-Arbitration Example: R0⁻ (P0 — highest rank) vs R1 (P1)
+Arbitration Example: Level 0 (apex) vs Level 1 (dynamic override)
 
-  Time:   [  0s ──────── 7200s ───────── 14400s ──────── 86400s ]
-  R0⁻:             [3600──────10800] (systemic block)
-  R1:                    [7200──────────18000] (event window)
+  Time:    [  0s ──────── 7200s ───────── 14400s ──────── 86400s ]
+  Level 0:          [3600──────10800] (static constraint)
+  Level 1:                [7200──────────18000] (dynamic override)
 
   Output:
-    [0,    3600)  → AVAILABLE (R2 base, unchallenged)
-    [3600, 7200)  → UNAVAILABLE (R0⁻ wins, P0 — highest rank)
-    [7200, 10800) → UNAVAILABLE (R0⁻ wins over R1, P0 > P1)
-    [10800,18000) → AVAILABLE (R1 event window, no subtraction)
+    [0,    3600)  → AVAILABLE   (Level 4 base, unchallenged)
+    [3600, 7200)  → UNAVAILABLE (Level 0 wins, apex rank)
+    [7200, 10800) → UNAVAILABLE (Level 0 wins over Level 1)
+    [10800,18000) → AVAILABLE   (Level 1 override, no constraint active)
     [18000,86400) → UNAVAILABLE (no canvas rule)
 ```
 
 **Availability determination:**
 
-A time segment is **available** if and only if:
-1. At least one canvas rule (R0⁺, R1, or R2) is active, AND
-2. No subtraction rule (R0⁻ or R3) is active simultaneously
-
-This means R0⁻ is truly inviolable: even if a P1 rule (R1) overlaps with a P0 block (R0⁻), the segment is unavailable. No canvas rule can lift a subtraction.
+A time segment is **available** if and only if at least one canvas-class rule (lower-priority tiers) is active with no active constraint-class rule (higher-priority tiers) simultaneously covering the same cell. Apex-tier constraints are inviolable: no canvas-class rule can lift a constraint once set.
 
 **The Mathematical Closure Invariant:**
 
@@ -224,13 +222,13 @@ The following conflict scenarios are verified in the test suite on every commit:
 
 | Scenario | Expected Outcome | Verified |
 |---|---|---|
-| R3 booking inside R0⁺ window | Booking blocks R0⁺; R3 is primary of unavailable segment | ✅ |
-| R3 booking covers entire R0⁺ day | Zero available seconds; R0⁺ is not an absolute lock | ✅ |
-| R0⁻ overlaps R1 in event mode | R0⁻ wins; R1 availability is split; gap is FORBIDDEN | ✅ |
-| R0⁻ + R3 overlap same range | R0⁻ is primary (P0 > P2); both appear in sources | ✅ |
-| R0⁺ cannot lift R0⁻ block | Canvas rule cannot remove subtraction; R0⁻ holds | ✅ |
-| Two R2 rules at equal weight, IDs differ | Higher ID is primary; lower ID does not win | ✅ |
-| Cross-midnight booking 23:30→00:30 | Day-N tail blocked at [84600, 86400]; Day-N+1 unaffected | ✅ |
+| Level 2 lock inside Level 3 window | Lock takes priority; Level 3 canvas is suppressed in overlap | ✅ |
+| Level 2 lock covers full-day canvas | Zero available seconds; canvas-class rules cannot override locks | ✅ |
+| Level 0 overlaps Level 1 window | Level 0 wins; Level 1 availability is split; overlap is FORBIDDEN | ✅ |
+| Level 0 + Level 2 overlap same range | Level 0 is primary (apex rank); both appear in arbitration sources | ✅ |
+| Level 3 canvas cannot lift Level 0 constraint | Canvas rule cannot remove constraint-class block; Level 0 holds | ✅ |
+| Two Level 4 rules at equal rank, UIDs differ | Higher UID is primary; lower UID does not win | ✅ |
+| Cross-midnight rule 23:30→00:30 | Day-N tail clamped at 86400; Day-N+1 unaffected | ✅ |
 
 ---
 
