@@ -1,0 +1,46 @@
+{
+  "name": "humitime-protocol",
+  "version": "1.0.1",
+  "type": "module",
+  "description": "HumiTime Protocol — Reference Implementation and Formal Specification. Anti-timezone-drift scheduling protocol for high-ticket cross-border service businesses.",
+  "keywords": [
+    "timezone",
+    "dst",
+    "scheduling",
+    "protocol",
+    "temporal-integrity",
+    "calendar",
+    "availability"
+  ],
+  "author": "Chao <chao@humitime.com>",
+  "license": "SEE LICENSE IN LICENSE-CODE",
+  "homepage": "https://github.com/humitime/HumiTime-Protocol#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/humitime/HumiTime-Protocol.git"
+  },
+  "bugs": {
+    "email": "chao@humitime.com"
+  },
+  "scripts": {
+    "test": "node --test tests/",
+    "test:closure": "node --test tests/stress-closure.test.js",
+    "test:dst": "node --test tests/stress-dst.test.js",
+    "test:pathological": "node --test tests/stress-pathological.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    "./core": "./reference/core.js",
+    "./epochs": "./reference/epochs.js"
+  },
+  "files": [
+    "reference/",
+    "spec/",
+    "whitepaper.md",
+    "README.md",
+    "LICENSE-CODE",
+    "LICENSE-DOCS"
+  ]
+}
