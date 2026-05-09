@@ -306,7 +306,7 @@ HumiTime operates in a dual-language environment: the existing production system
 ```
 Timezones: UTC, America/New_York, Australia/Sydney,
            Asia/Shanghai, Europe/London, Asia/Tokyo
-Input:     Random R2 window, random booking within window
+Input:     Random Level 4 (base) canvas window + Level 2 (occupancy) block within it
 Assertion: available + unavailable = 86,400 (closure invariant)
 Result:    10,000 / 10,000 passed — 100.0000%
 ```
@@ -339,7 +339,7 @@ Dimension A — DST Collision Matrix (Timezone Coordinate Stress):
   Includes Australia/Lord_Howe: the world's only 30-minute DST offset (+10:30/+11)
   Includes America/St_Johns (Newfoundland): North America's only non-integer-hour
     DST zone (UTC-3:30 / UTC-2:30 summer)
-  Per timezone: 5,000 iterations of random R2 + R0_MINUS at gap offset + R1 event
+  Per timezone: 5,000 iterations — Level 4 base canvas + Level 0 apex-constraint at gap offset + Level 1 dynamic override
   Total: 22 × 5,000 = 110,000 runs
   Result: 110,000 / 110,000 passed — 100.0000%
 ```
@@ -365,11 +365,13 @@ Dimension C — Invariant Fuzzing (OOB + Negative Values):
   Result: 607 / 607 passed — 100.0000%
 
 Dimension D — Combinatorial Rule Nesting (Type Interaction Matrix):
-  5,000 rounds of randomly activated R0_MINUS / R1 / R2 / R0+ combinations
-  Each round uses PRNG (seed=0xDEADBEEF) across 5 dates × 5 timezones
-  Coverage: R2 alone, R2+R0_MINUS, R2+R1 event, R0+ only,
-    R1+R0_MINUS (partial event block), all four types simultaneously
-  Assertions: closure=86400, R0_MINUS always wins, engine never throws
+  5,000 rounds of randomly activated Level 0–4 tier combinations
+  Each round uses PRNG (seed=0xDEADBEEF) to independently toggle each tier
+    and randomize window geometry, across 5 dates × 5 timezones
+  Coverage: base canvas alone; base + apex-constraint; base + dynamic override;
+    supplemental canvas only; dynamic override + apex-constraint (partial block);
+    all five tiers simultaneously active
+  Assertions: closure=86400, Level 0 (apex) always wins when active, engine never throws
   Result: 5,000 / 5,000 passed — 100.0000%
 
 Dimension E — Non-Integer UTC Offsets (Half-hour and Quarter-hour Precision):
@@ -432,8 +434,8 @@ During the 100,000-iteration pathological stress campaign, the fuzz suite identi
 
 | Rule Type | Pre-v1.0.1 boundary handling | Status |
 |---|---|---|
-| R3 (confirmed bookings) | `Math.max(0, ...) / Math.min(86400, ...)` | Protected |
-| R0⁻ / R1 / R2 / R0⁺ | `alignFloor` / `alignCeil` without clamping | **Unprotected** |
+| Level 2 (occupancy / constraint-class) | `Math.max(0, ...) / Math.min(86400, ...)` | Protected |
+| Level 0 / 1 / 3 / 4 (all other tiers) | `alignFloor` / `alignCeil` without clamping | **Unprotected** |
 
 When a rule's `end` value exceeded 86,400, `alignCeil` amplified the violation: `alignCeil(86401) = Math.ceil(86401/300) × 300 = 86700`. The scanline then processed an OOB segment `[86400, 86700]`, causing:
 
@@ -546,7 +548,7 @@ No external dependencies required. Requires Node.js ≥ 18 (built-in `node:test`
 | **VACUUM** | The HumiTime designation for time ranges that are unavailable due to absence of any covering rule |
 | **Symmetric Boundary Defense** | The property that all rule types enforce the same `[0, 86400]` coordinate clamp as confirmed bookings |
 | **Local-Offset Seconds** | A timezone-agnostic time coordinate: seconds elapsed since local midnight of a specific date |
-| **R0⁻ / R0⁺ / R1 / R2 / R3** | The five rule tiers in the HumiTime weight hierarchy, ordered by arbitration priority |
+| **Level 0–4 (Tier Hierarchy)** | The five architectural tiers of the HumiTime arbitration system, ordered from apex authority (Level 0) to base canvas (Level 4). Exact weight constants are implementation-defined and not published in the public protocol. |
 
 ---
 
