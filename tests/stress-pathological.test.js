@@ -140,12 +140,12 @@ describe('[Dimension A] DST Collision Matrix — 22 timezones × 500 iterations'
       let zonePassed = 0;
 
       for (let i = 0; i < 5_000; i++) {
-        // Random availability window (R2 style) — grid-aligned
+        // Random availability window (Level 2 — Base Schedule style) — grid-aligned
         const winStart = rng.nextGridSec();
         const winLen   = rng.nextInt(1, 48) * GRID_CELL_SIZE; // 5min – 4hr
         const winEnd   = Math.min(winStart + winLen, SECONDS_PER_DAY);
 
-        // Random block (R0⁻ style) — may partially overlap the window
+        // Random block (Level 0 — Apex Constraint style) — may partially overlap the window
         const blkStart = rng.nextGridSec();
         const blkLen   = rng.nextInt(1, 12) * GRID_CELL_SIZE;
         const blkEnd   = Math.min(blkStart + blkLen, SECONDS_PER_DAY);

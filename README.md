@@ -1,8 +1,8 @@
 # HumiTime Protocol
 
-**120,913 Runs · 0 Failures · 100.0000% Temporal Integrity**
+**139,187 Runs · 0 Failures · 100.0000% Temporal Integrity**
 
-> *While most systems treat time as a string to be parsed, HumiTime treats time as a coordinate system to be enclosed. Through 300s grid quantization and a weight-based scanline, we guarantee zero temporal drift — even across the world's most pathological DST boundaries.*
+> *While most systems treat time as a string to be parsed, HumiTime treats time as a coordinate system to be enclosed. Through 300s grid quantization and a five-tier scanline arbitration hierarchy, we guarantee zero temporal drift — even across the world’s most pathological DST boundaries.*
 
 ---
 
@@ -45,21 +45,23 @@ The 300-second unit is not arbitrary. It is the **optimal common divisor** of ev
 $$\text{alignFloor}(t) = \lfloor t / 300 \rfloor \times 300$$
 $$\text{alignCeil}(t) = \lceil t / 300 \rceil \times 300$$
 
-### 3. Deterministic Weight-Based Arbitration
+### 3. Deterministic Tier-Based Arbitration
 
-Every rule carries a numeric weight. When rules overlap, the highest weight wins — always. No undefined behavior, no query-order dependence.
+Every rule is assigned to one of five tiers. When rules overlap, the highest tier wins — always. No undefined behavior, no query-order dependence.
 
-| Tier | Rule Type        | Weight | Semantics                              |
-|------|------------------|--------|----------------------------------------|
-| R0⁻  | Global Block     | 1100   | Inviolable. Cannot be overridden.      |
-| R1   | Event Sovereign  | 999    | Specific-event lock.                   |
-| R3   | Confirmed Booking| 850    | Real occupancy. Blocks double-booking. |
-| R0⁺  | Supplemental Open| 500    | Ad-hoc availability extension.        |
-| R2   | Base Schedule    | 100    | Weekly recurring foundation.           |
+| Level | Semantic Class       | Arbitration Role                                |
+|-------|----------------------|-------------------------------------------------|
+| L0    | Systemic Constraint  | Apex — inviolable. Cannot be overridden.        |
+| L1    | Dynamic Override     | High-priority occurrence-scoped window.         |
+| L2    | Occupancy Lock       | Hard block from confirmed external state.       |
+| L3    | Supplemental Canvas  | Ad-hoc availability extension.                 |
+| L4    | Atomic Fabric        | Base 300s grid — foundation layer.              |
 
-$$\text{winner} = \arg\max_{\text{rule}}\bigl(\text{weight}(\text{rule}),\ \text{id}(\text{rule})\bigr)$$
+Exact tier rank constants are implementation-defined and not published here. The arbitration outcome is deterministic by the rank ordering above; for equal-rank rules, the higher rule UID wins.
 
-For equal weights, the higher rule ID wins. Ties are resolved deterministically in all cases.
+$$\text{winner} = \arg\max_{\text{rule}}\bigl(\text{rank}(\text{rule}),\ \text{uid}(\text{rule})\bigr)$$
+
+For equal ranks, the higher rule ID wins. Ties are resolved deterministically in all cases.
 
 ### 4. Mathematical Closure Invariant
 
@@ -100,6 +102,16 @@ Expected output:
 ℹ pass 5
 ℹ fail 0
 ```
+
+---
+
+## Toolchain
+
+### DriftRadar
+
+For visual verification of 300s atomic grid alignment across global municipalities, refer to **[HumiTime DriftRadar](https://humispot.com/driftradar)**.
+
+DriftRadar provides a live, browser-based audit of how the HumiTime grid aligns with every IANA-registered timezone offset — including non-integer offsets (Nepal +5:45, India +5:30) and half-hour DST (Lord Howe Island). It is the interactive proof of the Dimension E invariant (`2700 ÷ 300 = 9.0 EXACT`).
 
 ---
 
@@ -155,8 +167,8 @@ It covers:
 
 Protocol inquiries, integration questions, architectural consultation:
 
-**Chao** — Chief Architect, HumiTime Protocol  
-[chao@humitime.com](mailto:chao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)  
+**Cheng Chao** — Chief Architect, HumiTime Protocol  
+[chengchao@humitime.com](mailto:chengchao@humitime.com?subject=HumiTime%20Protocol%20Inquiry)  
 [linkedin.com/in/cheng-chao](https://www.linkedin.com/in/cheng-chao/)
 
 ---

@@ -7,6 +7,8 @@
 **Classification:** Public — Technical Audience  
 **License:** [CC BY-NC 4.0](./LICENSE-DOCS)
 
+> **Document Integrity Note:** Certain sections of this specification are intentionally omitted to protect proprietary engineering benchmarks while preserving full protocol logic integrity. The published content constitutes the complete public protocol definition.
+
 ---
 
 ## Abstract

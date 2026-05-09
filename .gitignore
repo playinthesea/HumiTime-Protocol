@@ -1,0 +1,24 @@
+# Node
+node_modules/
+npm-debug.log*
+.npm
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Private / never publish
+*.private.*
+*.secret.*
+PRIVATE.md
+INTERNAL*.md

@@ -4,6 +4,12 @@
 **Status:** Normative  
 **License:** CC BY-NC 4.0
 
+> **External Input Model:** Temporal source data (timezone offsets, DST state) is derived from
+> the HumiTime Oracle Layer — a deterministic, pre-verified input vector **Ω** supplied to the engine
+> at compute time. The protocol treats **Ω** as an immutable input for grid synchronization.
+> Rule boundaries are never re-interpreted against external data at query time.
+> See [Invariant II](#invariant-ii-the-anti-drift-invariant-adi) for the normative corollary.
+
 This document formally declares the invariants that any correct implementation of the HumiTime Protocol must satisfy. These invariants are the engineering contract — not recommendations, not best practices, but structural requirements.
 
 ---
@@ -74,17 +80,17 @@ where $w(R)$ is the numeric weight of rule $R$.
 - ORM load sequence
 - API call ordering
 
-**Weight constants (normative):**
+**Tier semantic classes (structural, normative):**
 
-| Tier | Weight |
-|------|--------|
-| R0⁻ (Global Block) | 1100 |
-| R1 (Event Sovereign) | 999 |
-| R3 (Confirmed Booking) | 850 |
-| R0⁺ (Supplemental Open) | 500 |
-| R2 (Base Schedule) | 100 |
+| Tier | Semantic Class | Weight Strategy |
+|------|----------------|-----------------|
+| Level 0 (Apex) | Systemic Constraint | Implementation-defined (private) |
+| Level 1 (Override) | Dynamic Canvas | Implementation-defined (private) |
+| Level 2 (Base) | Standing Schedule | Implementation-defined (private) |
+| Level 3 (Occupancy) | Confirmed Booking | Implementation-defined (private) |
+| Level 4 (Supplement) | Auxiliary Open | Implementation-defined (private) |
 
-These values are fixed. Implementations must not alter them.
+Exact numeric weight constants are implementation-defined and are not published in this reference repository. See `spec/WEIGHT-PROTOCOL.md` for the structural specification. The invariant holds for any monotonically ordered assignment where $w(L_0) > w(L_1) > w(L_2) > w(L_3) > w(L_4)$.
 
 ---
 
@@ -99,7 +105,7 @@ $$\text{clampCeil}(\text{end}) = \min\!\bigl(86400,\; \lceil\text{end} / 300\rce
 
 If $\text{clampFloor}(\text{start}) \geq \text{clampCeil}(\text{end})$, the rule is **discarded silently** — it does not affect the output.
 
-**This applies to all rule types equally.** Prior to v1.0.1, R3 (confirmed bookings) was protected but R0⁻, R1, R2, and R0⁺ were not. The asymmetry was a latent invariant violation.
+**This applies to all rule types equally.** Prior to v1.0.1, Level 3 (confirmed bookings) was protected but Level 0, Level 1, Level 2, and Level 4 were not. The asymmetry was a latent invariant violation.
 
 **Implications:**
 
