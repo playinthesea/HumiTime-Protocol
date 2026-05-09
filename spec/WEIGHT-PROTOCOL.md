@@ -1,16 +1,16 @@
-# HumiTime Protocol — Weight Hierarchy Specification
+# HumiTime Protocol — Tier Arbitration Specification
 
 **Version:** 1.0.1  
-**Status:** Normative  
+**Status:** Normative (public skeleton)  
 **License:** CC BY-NC 4.0
 
-This document is the authoritative specification of the HumiTime rule weight hierarchy. Any implementation that deviates from these weight values or arbitration semantics is not compliant with the HumiTime Protocol.
+> **Note:** This document describes the structural architecture of the HumiTime tier system. The exact numeric weight constants, their distances, and any non-linear interpolation applied during arbitration are implementation-defined values that are **not published** in this reference repository. What is published: the number of tiers (five), the top-down resolution order, and the deterministic tie-break rule by UID.
 
 ---
 
 ## 1. Overview
 
-The HumiTime engine processes multiple rules that may cover overlapping time intervals. Rather than resolving conflicts through implicit mechanisms (insertion order, query plan, ORM load sequence), the Protocol assigns each rule type a fixed numeric weight. Conflict resolution is then a deterministic function of weight and rule ID.
+The HumiTime engine processes multiple rules that may cover overlapping time intervals. Rather than resolving conflicts through implicit mechanisms (insertion order, query plan, ORM load sequence), the Protocol assigns each rule type a fixed architectural rank. Conflict resolution is then a deterministic function of rank and rule UID.
 
 This design produces the **Deterministic Arbitration Invariant**: the same set of rules always produces the same availability output, independent of when or how those rules are queried.
 
@@ -18,99 +18,114 @@ This design produces the **Deterministic Arbitration Invariant**: the same set o
 
 ## 2. The Five Tiers
 
-### R0⁻ — Global Block (Weight: 1100)
+HumiTime defines exactly **five** rule tiers, designated Level 0 through Level 4. Level 0 has the highest architectural rank (apex). Level 4 has the lowest rank (base layer).
 
-**Semantics:** Inviolable subtraction. Marks time as unconditionally unavailable.
+> The exact numeric weight constants assigned to each tier, their relative distances, and any non-linear adjustments applied by the production arbitration engine are **not published here**. This section describes structural properties only.
+
+### Level 0 — Static Constraint (Apex)
+
+**Class:** Subtraction (constraint-class)
+
+**Role:** Inviolable block. Marks time as unconditionally unavailable. Cannot be lifted by any canvas-class rule.
 
 **Use cases:** Public holidays, system maintenance windows, blackout periods, legal restrictions.
 
 **Arbitration properties:**
-- Wins against all other rule types without exception.
-- Cannot be overridden by any canvas rule (R0⁺, R1, R2).
-- If R0⁻ and R3 cover the same interval, R0⁻ is primary (1100 > 850), but R3 is still recorded as a source in the output metadata.
-- Multiple R0⁻ rules at the same interval are arbitrated by ID (higher ID wins).
+- Wins against all other tiers without exception.
+- If a Level 0 rule and a Level 2 occupancy rule cover the same interval, Level 0 is primary; Level 2 is recorded in output sources.
+- Multiple Level 0 rules at the same interval are arbitrated by UID (higher UID wins).
 
 ```
-R0⁻ example: Holiday block 2024-12-25
+Level 0 example: Holiday block 2024-12-25
 
   [0s ─────────────────────────────── 86400s]
-  R0⁻: [0, 86400]  weight=1100
+  Level 0: [0, 86400]  (apex rank)
 
   Output: 0 available seconds — entire day is UNAVAILABLE
-  Even if R1 (event) or R2 (base schedule) is active: R0⁻ wins everywhere.
+  Even if Level 1 (event) or Level 4 (base schedule) is active: Level 0 wins.
 ```
 
 ---
 
-### R1 — Event Sovereign (Weight: 999)
+### Level 1 — Dynamic Override (Event Sovereign)
 
-**Semantics:** Canvas rule scoped to a specific event. Overrides the base schedule for the duration of a particular occurrence.
+**Class:** Canvas (canvas-class)
 
-**Use cases:** "I am available for this specific workshop from 14:00–18:00 on March 15, even though my base schedule is closed that day."
+**Role:** Canvas rule scoped to a specific event occurrence. Overrides the base schedule for the duration of a particular event.
+
+**Use cases:** "Available for this specific workshop 14:00–18:00 on March 15, even though my base schedule is closed that day."
 
 **Arbitration properties:**
-- Wins against R0⁺ (500) and R2 (100).
-- Loses to R0⁻ (1100) — an R1 event window inside a holiday block is still unavailable.
-- Loses to R3 (850) for confirmed occupancy — a booking inside an R1 window blocks availability.
+- Wins against Level 3 and Level 4 canvas rules.
+- Loses to Level 0 (apex) — a Level 1 event window inside a Level 0 block is still unavailable.
+- Loses to Level 2 (occupancy) within the overlapping interval.
 
 ---
 
-### R3 — Confirmed Booking (Weight: 850)
+### Level 2 — Confirmed Occupancy
 
-**Semantics:** Real occupancy. A client slot has been confirmed. Blocks double-booking within the covered interval.
+**Class:** Subtraction (constraint-class)
+
+**Role:** Real occupancy. A confirmed slot blocks double-booking within the covered interval.
 
 **Use cases:** Confirmed client sessions, held slots, reserved time.
 
 **Arbitration properties:**
-- Wins against canvas rules (R0⁺, R1, R2) — a booking inside an available window makes that window unavailable.
-- Loses to R0⁻ (1100) — R0⁻ is still primary, but R3 is recorded in output sources.
-- R3 does not create availability; it removes it.
+- Wins against all canvas-class tiers (Level 1, Level 3, Level 4) — a booking inside an open window makes that segment unavailable.
+- Loses to Level 0 — Level 0 is still primary, but Level 2 is recorded in output sources.
+- Level 2 does not create availability; it removes it.
 
-**Boundary protection:** R3 intervals have always been clamped to `[0, 86400]` in the reference implementation. As of v1.0.1, all other rule types receive the same protection (see SBDI in `INVARIANTS.md`).
-
----
-
-### R0⁺ — Supplemental Open (Weight: 500)
-
-**Semantics:** Ad-hoc availability extension. Adds available time that was not present in the base schedule.
-
-**Use cases:** "I'm making myself available this Saturday even though Saturdays are normally closed."
-
-**Arbitration properties:**
-- Wins against R2 (100).
-- Loses to R0⁻ (1100), R1 (999), and R3 (850).
-- R0⁺ cannot protect time from R0⁻: a supplemental open window inside a Global Block is still unavailable.
-- R0⁺ cannot protect time from R3: a booking inside a supplemental window blocks it.
+**Boundary protection:** Level 2 intervals have always been clamped to `[0, 86400]` in the reference implementation. As of v1.0.1, all tiers receive the same protection (see SBDI in `INVARIANTS.md`).
 
 ---
 
-### R2 — Base Schedule (Weight: 100)
+### Level 3 — Supplemental Canvas
 
-**Semantics:** Weekly recurring availability. The foundational layer that defines standard operating hours.
+**Class:** Canvas (canvas-class)
 
-**Use cases:** "Available Monday–Friday, 09:00–17:00" — recurring rules that apply to every matching weekday.
+**Role:** Ad-hoc availability extension. Adds available time outside the base schedule.
+
+**Use cases:** "Available this Saturday even though Saturdays are normally closed."
 
 **Arbitration properties:**
-- Lowest weight. Loses to all other rule types.
-- Multiple R2 rules at the same interval: higher ID wins.
-- R2 provides the availability that all higher-weight rules modify, extend, or block.
+- Wins against Level 4 (base).
+- Loses to Level 0, Level 1, and Level 2.
+- Level 3 cannot protect time from Level 0: a supplemental open window inside a Level 0 block is still unavailable.
+- Level 3 cannot protect time from Level 2: a confirmed booking inside a supplemental window blocks it.
+
+---
+
+### Level 4 — Base Schedule
+
+**Class:** Canvas (canvas-class)
+
+**Role:** Weekly recurring availability. The foundational layer that defines standard operating hours.
+
+**Use cases:** "Available Monday–Friday, 09:00–17:00" — recurring rules applied to every matching weekday.
+
+**Arbitration properties:**
+- Lowest rank. Loses to all other tiers.
+- Multiple Level 4 rules at the same interval: higher UID wins.
+- Level 4 provides the availability canvas that all higher-rank rules modify, extend, or block.
 
 ---
 
 ## 3. Arbitration Algorithm
 
-For any time interval $I$ covered by a set of active rules $\{R_1, R_2, \ldots, R_n\}$:
+For any time interval $I$ covered by a set of active rules $\{r_1, r_2, \ldots, r_n\}$:
 
 **Step 1 — Primary selection:**
-$$\text{primary} = \arg\max_{R \in \{R_1 \ldots R_n\}}\bigl(w(R),\; \text{id}(R)\bigr)$$
+$$\text{primary} = \arg\max_{r \in \{r_1 \ldots r_n\}}\bigl(\text{rank}(r),\; \text{uid}(r)\bigr)$$
+
+where $\text{rank}(r)$ is the tier level of the rule (Level 0 = highest rank, Level 4 = lowest rank), and $\text{uid}(r)$ is the rule's unique integer identifier used for tie-breaking within the same tier.
 
 **Step 2 — Availability determination:**
 
 A segment is **available** if and only if both conditions hold:
-1. The primary rule is a **canvas rule** (R0⁺, R1, or R2)
-2. No **subtraction rule** (R0⁻ or R3) is active in the same interval
+1. The primary rule is a **canvas-class rule** (Level 1, Level 3, or Level 4)
+2. No **constraint-class rule** (Level 0 or Level 2) is active in the same interval
 
-If a subtraction rule is active, the interval is **unavailable**, regardless of the canvas rule's weight.
+If a constraint-class rule is active, the interval is **unavailable**, regardless of the canvas rule's rank.
 
 **Step 3 — Source recording:**
 
@@ -120,38 +135,40 @@ All rules active in the interval are recorded as `sources` in the output metadat
 
 ## 4. Rule Interaction Matrix
 
-| Active rules | Canvas winner | Subtraction present | Result |
+| Active rules | Canvas winner | Constraint present | Result |
 |---|---|---|---|
-| R2 only | R2 (100) | No | **AVAILABLE** |
-| R2 + R3 | R2 (100) | R3 (850) | **UNAVAILABLE** (R3 is subtraction, higher weight, primary) |
-| R1 + R2 | R1 (999) | No | **AVAILABLE** (R1 is primary canvas) |
-| R0⁻ + R1 | — | R0⁻ (1100) | **UNAVAILABLE** (R0⁻ wins, canvas irrelevant) |
-| R0⁻ + R3 | — | R0⁻ (1100) | **UNAVAILABLE** (R0⁻ primary, R3 in sources) |
-| R0⁺ + R0⁻ | — | R0⁻ (1100) | **UNAVAILABLE** (R0⁺ cannot lift R0⁻) |
-| R2 only, no canvas elsewhere | — | No | **UNAVAILABLE** (VACUUM — no canvas) |
-| R1 + R0⁺ | R1 (999) | No | **AVAILABLE** (R1 primary) |
+| Level 4 only | Level 4 (base) | No | **AVAILABLE** |
+| Level 4 + Level 2 | Level 4 (base) | Level 2 (occupancy) | **UNAVAILABLE** (Level 2 is constraint-class, higher rank, primary) |
+| Level 1 + Level 4 | Level 1 (event) | No | **AVAILABLE** (Level 1 is primary canvas) |
+| Level 0 + Level 1 | — | Level 0 (apex) | **UNAVAILABLE** (Level 0 wins, canvas irrelevant) |
+| Level 0 + Level 2 | — | Level 0 (apex) | **UNAVAILABLE** (Level 0 primary, Level 2 in sources) |
+| Level 3 + Level 0 | — | Level 0 (apex) | **UNAVAILABLE** (Level 3 cannot lift Level 0) |
+| Level 4 only, no canvas elsewhere | — | No | **UNAVAILABLE** (VACUUM — no canvas rule active) |
+| Level 1 + Level 3 | Level 1 (event) | No | **AVAILABLE** (Level 1 primary) |
 
 ---
 
 ## 5. Tie-Breaking
 
-When two rules of identical type and weight cover the same interval (e.g., two R2 base schedule rules for overlapping windows):
+When two rules of the same tier level cover the same interval (e.g., two Level 4 base schedule rules for overlapping windows):
 
-$$\text{winner} = R_{\max(\text{id})}$$
+$$\text{winner} = r_{\max(\text{uid})}$$
 
-The rule with the higher database ID wins. This is not arbitrary — higher IDs correspond to more recently created rules, which in practice represent more recent operator intent. The tie-breaking rule is deterministic: the same two rules in conflict always resolve the same way.
+The rule with the higher UID wins. This is not arbitrary — higher UIDs correspond to more recently created rules, which in practice represent more recent operator intent. The tie-breaking rule is deterministic: the same two rules in conflict always resolve the same way.
 
-**There is no tie at weight parity:** rule IDs are unique integers in a monotonically increasing sequence. No two rules have the same ID. Ties in weight are always resolved by ID.
+**There is no true tie:** rule UIDs are unique integers in a monotonically increasing sequence. No two rules have the same UID. Rank ties are always resolved by UID.
 
 ---
 
-## 6. Weight Immutability
+## 6. Tier Rank Immutability
 
-The five weight constants are **protocol-level constants**. They are not configurable at the application level, operator level, or per-deployment.
+The five tier levels and their relative ordering are **protocol-level constants**. The structural ranking (Level 0 = apex, Level 4 = base) is not configurable at the application, operator, or per-deployment level.
 
-An implementation that allows operators to customize weights is not compliant with the HumiTime Protocol. The guarantee of deterministic arbitration across integrations depends on all implementations sharing identical weight constants.
+An implementation that allows operators to reorder tier precedence is not compliant with the HumiTime Protocol. The guarantee of deterministic arbitration across integrations depends on all implementations sharing an identical tier hierarchy.
 
-Proposed changes to weight constants require a new major protocol version.
+> **Implementation note:** The exact numeric weights assigned internally to each tier, and any non-linear computation applied during sub-segment arbitration, are implementation-defined. These are not part of the public protocol specification.
+
+Proposed changes to tier structure require a new major protocol version.
 
 ---
 
